@@ -1,144 +1,122 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Coins, Rocket, Settings, User } from "lucide-react"
-import Footer from "../../components/Footer"
-import GameCard from "../../components/GameCard"
+import { Coins, Rocket, Search, User, Settings } from "lucide-react"
+
+// Components
+import StatusBar from "../../components/StatusBar"
+import Dock from "../../components/Dock"
+import AppIcon from "../../components/AppIcon"
+import GlassCard from "../../components/GlassCard"
 import SettingsModal from "../../components/SettingsModal"
 import ProfileModal from "../../components/ProfileModal"
 import RedeemModal from "../../components/RedeemModal"
 import ProtectedRoute from "../../components/ProtectedRoute"
-import { supabase } from "../../lib/supabaseClient"
 
-
-function Greeting() {
-  const [username, setUsername] = useState("")
-
-  useEffect(() => {
-    const fetchProfile = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (user) {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("username")
-          .eq("id", user.id)
-          .single()
-
-        if (!error && data) {
-          setUsername(data.username || "Friend")
-        }
-      }
-    }
-    fetchProfile()
-  }, [])
-
-  return (
-    <div className="text-center mb-10">
-      <h1 className="text-4xl md:text-3xl text-yellow-400 font-extrabold font-serif ">
-        👋 Hi, {username}!
-        <p className="text-lg md:text-base text-white">
-          Lets play some games and earn!
-        </p>
-      </h1>
-    </div>
-  )
-}
-
-export default function DashboardPage() {
+export default function GamesPage() {
   const [showSettings, setShowSettings] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
   const [showRedeem, setShowRedeem] = useState(false)
-const [tokens, setTokens] = useState(null)
+  const [tokens, setTokens] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [username, setUsername] = useState("")
 
   useEffect(() => {
-    const fetchTokens = async () => {
-      // get logged-in user
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
-
-      if (userError || !user) {
+    const fetchData = async () => {
+      try {
+        const res = await fetch("/api/auth/me")
+        if (res.ok) {
+          const data = await res.json()
+          setUsername(data.user.username || "Friend")
+          setTokens(data.user.tokens || 0)
+        }
+      } catch (error) {
+        console.error("Error fetching user data:", error)
+      } finally {
         setLoading(false)
-        return
       }
-
-      // fetch tokens from profiles table
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("tokens")
-        .eq("id", user.id)
-        .single()
-
-      if (error) {
-        console.error("Error fetching tokens:", error)
-      } else {
-        setTokens(data?.tokens || 0)
-      }
-
-      setLoading(false)
     }
-
-    fetchTokens()
+    fetchData()
   }, [])
 
   return (
     <ProtectedRoute>
-      <div className="flex flex-col min-h-screen bg-gradient-to-b from-gray-900 to-black text-white">
-        {/* Header */}
-        <header className="flex justify-between items-center px-6 py-4 border-b border-gray-700">
-          {/* Left - Coins */}
-            <button
-            onClick={() => setShowRedeem(true)}
-            className="flex items-center gap-2 hover:text-yellow-400 transition"
-          >
-            <Coins className="w-6 h-6 text-yellow-400" />
-            {loading ? (
-              <span className="text-gray-400">...</span>
-            ) : (
-              <span>{tokens}</span>
-            )}
-          </button>
+      <div className="min-h-screen pb-32">
+        <StatusBar />
 
-          {/* Right - Settings + Profile */}
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setShowSettings(true)}
-              className="hover:text-blue-400 transition"
-            >
-              <Settings className="w-6 h-6" />
-            </button>
-            <button
-              onClick={() => setShowProfile(true)}
-              className="hover:text-green-400 transition"
-            >
-              <User className="w-6 h-6" />
-            </button>
+        <div className="container mx-auto px-4 pt-6">
+          
+          {/* Header / Search Bar */}
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold mb-4 px-2">App Library</h1>
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/50 w-5 h-5" />
+              <input 
+                type="text" 
+                placeholder="Search Games" 
+                className="w-full bg-white/10 backdrop-blur-md border border-white/20 rounded-xl py-3 pl-12 pr-4 text-white placeholder-white/50 focus:outline-none focus:bg-white/20 transition"
+              />
+            </div>
           </div>
-        </header>
 
-        {/* Main Content */}
-        <main className="flex-1 container mx-auto px-6 py-8">
-          {/* Greeting goes here */}
-          <Greeting />
+          {/* User Stats Widget */}
+          <GlassCard className="mb-8 flex justify-between items-center">
+            <div>
+              <p className="text-sm text-white/60">Welcome back,</p>
+              <h2 className="text-xl font-bold">{username}</h2>
+            </div>
+            <button 
+              onClick={() => setShowRedeem(true)}
+              className="flex items-center gap-2 bg-yellow-500/20 border border-yellow-500/50 px-4 py-2 rounded-full"
+            >
+              <Coins className="w-5 h-5 text-yellow-400" />
+              <span className="font-bold text-yellow-100">{loading ? "..." : tokens}</span>
+            </button>
+          </GlassCard>
 
-          <h1 className="text-2xl font-bold mb-6">Game Library</h1>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            <GameCard
-              title="Dino Run"
-              description="Jump over obstacles and survive!"
-              href="/games/dinorun"
-              Icon={Rocket} // Lucide icon instead of image
-            />
+          {/* Categories */}
+          <div className="space-y-8">
+            
+            {/* Arcade Category */}
+            <section>
+              <h3 className="text-lg font-semibold text-white/70 mb-4 px-2">Arcade</h3>
+              <GlassCard className="grid grid-cols-4 gap-4 p-4">
+                <AppIcon 
+                  icon={Rocket} 
+                  label="Dino Run" 
+                  color="bg-orange-500" 
+                  href="/games/dinorun" 
+                />
+                {/* Placeholders for other games */}
+                <div className="w-full aspect-square bg-white/5 rounded-[22%] animate-pulse" />
+                <div className="w-full aspect-square bg-white/5 rounded-[22%] animate-pulse" />
+                <div className="w-full aspect-square bg-white/5 rounded-[22%] animate-pulse" />
+              </GlassCard>
+            </section>
+
+            {/* Utilities Category */}
+            <section>
+              <h3 className="text-lg font-semibold text-white/70 mb-4 px-2">Utilities</h3>
+              <GlassCard className="grid grid-cols-4 gap-4 p-4">
+                <AppIcon 
+                  icon={User} 
+                  label="Profile" 
+                  color="bg-blue-600" 
+                  onClick={() => setShowProfile(true)} 
+                />
+                <AppIcon 
+                  icon={Settings} 
+                  label="Settings" 
+                  color="bg-gray-600" 
+                  onClick={() => setShowSettings(true)} 
+                />
+              </GlassCard>
+            </section>
+
           </div>
-        </main>
+        </div>
 
-        {/* Footer */}
-        <Footer />
+        <Dock />
 
         {/* Modals */}
         {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}

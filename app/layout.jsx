@@ -22,7 +22,7 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ClientProviders />
-        <div className="flex flex-col min-h-screen bg-gray-50 text-gray-900">
+        <div className="flex flex-col min-h-screen">
           {/* Full screen content */}
           <main className="flex-1 w-full h-full">{children}</main>
         </div>

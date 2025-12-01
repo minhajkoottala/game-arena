@@ -1,81 +1,74 @@
 "use client"
 
 import { useState } from "react"
-import { Sun, Moon, Music, Share2 } from "lucide-react"
+import { Sun, Moon, Music, Share2, Volume2, VolumeX } from "lucide-react"
+import ModalWrapper from "./ModalWrapper"
+import { toast } from "react-hot-toast"
 
 export default function SettingsModal({ onClose }) {
-  const [darkMode, setDarkMode] = useState(false)
+  const [darkMode, setDarkMode] = useState(true) // Default to true for this theme
   const [bgMusic, setBgMusic] = useState(true)
 
   const toggleDarkMode = () => setDarkMode(!darkMode)
   const toggleMusic = () => setBgMusic(!bgMusic)
   const shareLink = () => {
     navigator.clipboard.writeText(window.location.href)
-    alert("Game link copied! 🚀")
+    toast.success("Link copied to clipboard!")
   }
 
+  const OptionRow = ({ icon: Icon, label, value, onClick, type = "toggle" }) => (
+    <div 
+      onClick={onClick}
+      className="flex items-center justify-between p-4 bg-white/5 hover:bg-white/10 rounded-2xl cursor-pointer transition-colors border border-white/5"
+    >
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-white/10 rounded-full">
+          <Icon className="w-5 h-5 text-white" />
+        </div>
+        <span className="font-medium text-white">{label}</span>
+      </div>
+      
+      {type === "toggle" && (
+        <div className={`w-11 h-6 rounded-full p-1 transition-colors ${value ? "bg-green-500" : "bg-white/20"}`}>
+          <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${value ? "translate-x-5" : "translate-x-0"}`} />
+        </div>
+      )}
+    </div>
+  )
+
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
-      <div className="bg-gradient-to-br from-indigo-700 via-purple-600 to-pink-500 rounded-3xl p-6 w-96 shadow-2xl text-white">
-        <h2 className="text-2xl font-extrabold mb-6 text-center">Settings</h2>
+    <ModalWrapper isOpen={true} onClose={onClose} title="Settings">
+      <div className="space-y-3">
+        <OptionRow 
+          icon={bgMusic ? Volume2 : VolumeX} 
+          label="Background Music" 
+          value={bgMusic} 
+          onClick={toggleMusic} 
+        />
+        
+        <OptionRow 
+          icon={darkMode ? Moon : Sun} 
+          label="Dark Mode" 
+          value={darkMode} 
+          onClick={toggleDarkMode} 
+        />
 
-        {/* Options Grid */}
-        <div className="flex flex-col gap-4">
-          {/* BG Music */}
-          <div className="flex justify-between items-center bg-black/30 rounded-2xl p-4 hover:scale-105 transition transform cursor-pointer">
-            <div className="flex items-center gap-3">
-              <Music className="w-6 h-6" />
-              <span className="font-semibold">Background Music</span>
+        <div 
+          onClick={shareLink}
+          className="flex items-center justify-between p-4 bg-blue-500/20 hover:bg-blue-500/30 rounded-2xl cursor-pointer transition-colors border border-blue-500/30 mt-6"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-500 rounded-full">
+              <Share2 className="w-5 h-5 text-white" />
             </div>
-            {/* Toggle */}
-            <div
-              onClick={toggleMusic}
-              className={`w-12 h-6 flex items-center bg-gray-300 rounded-full p-1 cursor-pointer transition ${
-                bgMusic ? "bg-green-500 justify-end" : "justify-start"
-              }`}
-            >
-              <div className="w-4 h-4 bg-white rounded-full shadow-md transition-transform"></div>
-            </div>
-          </div>
-
-          {/* Dark/Light Mode */}
-          <div className="flex justify-between items-center bg-black/30 rounded-2xl p-4 hover:scale-105 transition transform cursor-pointer">
-            <div className="flex items-center gap-3">
-              {darkMode ? <Moon className="w-6 h-6" /> : <Sun className="w-6 h-6" />}
-              <span className="font-semibold">{darkMode ? "Dark Mode" : "Light Mode"}</span>
-            </div>
-            {/* Toggle */}
-            <div
-              onClick={toggleDarkMode}
-              className={`w-12 h-6 flex items-center bg-gray-300 rounded-full p-1 cursor-pointer transition ${
-                darkMode ? "bg-yellow-400 justify-end" : "justify-start"
-              }`}
-            >
-              <div className="w-4 h-4 bg-white rounded-full shadow-md transition-transform"></div>
-            </div>
-          </div>
-
-          {/* Share Link */}
-          <div
-            onClick={shareLink}
-            className="flex justify-between items-center bg-black/30 rounded-2xl p-4 hover:scale-105 transition transform cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <Share2 className="w-6 h-6" />
-              <span className="font-semibold">Share Game Link</span>
-            </div>
-            <span className="text-white/80">📋</span>
+            <span className="font-medium text-white">Share Game Link</span>
           </div>
         </div>
-
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="mt-6 w-full px-4 py-2 bg-red-600 rounded-2xl font-bold hover:bg-red-700 transition"
-        >
-          Close
-        </button>
       </div>
-    </div>
+      
+      <div className="mt-8 text-center">
+        <p className="text-xs text-white/30">Game Arena v1.0.0</p>
+      </div>
+    </ModalWrapper>
   )
 }

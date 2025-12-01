@@ -1,16 +1,15 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { supabase } from "../lib/supabaseClient"
-import { X } from "lucide-react"
+import ModalWrapper from "./ModalWrapper"
 import WithdrawalModal from "./WithdrawalModal"
+import { Coins, ArrowRight } from "lucide-react"
 
 export default function RedeemModal({ onClose }) {
-  const [tokens, setTokens] = useState(null)
+  const [tokens, setTokens] = useState(0)
   const [loading, setLoading] = useState(true)
   const [selectedOption, setSelectedOption] = useState(null)
 
-  // Redeem options
   const redeemOptions = [
     { tokens: 250, amount: 10 },
     { tokens: 500, amount: 22 },
@@ -19,107 +18,68 @@ export default function RedeemModal({ onClose }) {
   ]
 
   useEffect(() => {
-    const fetchTokens = async () => {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
-
-      if (userError || !user) {
-        setLoading(false)
-        return
-      }
-
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("tokens")
-        .eq("id", user.id)
-        .single()
-
-      if (error) {
-        console.error("Error fetching tokens:", error)
-      } else {
-        setTokens(data?.tokens || 0)
-      }
-
-      setLoading(false)
-    }
-
     fetchTokens()
   }, [])
 
-  const refreshTokens = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (user) {
-      const { data } = await supabase
-        .from("profiles")
-        .select("tokens")
-        .eq("id", user.id)
-        .single()
-      setTokens(data?.tokens || 0)
+  const fetchTokens = async () => {
+    try {
+      const res = await fetch("/api/auth/me")
+      if (res.ok) {
+        const data = await res.json()
+        setTokens(data.user.tokens || 0)
+      }
+    } catch (error) {
+      console.error("Error fetching tokens:", error)
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
-      <div className="bg-gray-900 backdrop-blur-md rounded-2xl p-6 w-[420px] relative shadow-2xl border border-white/10">
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 text-gray-400 hover:text-white transition"
-        >
-          <X size={20} />
-        </button>
+    <>
+      <ModalWrapper isOpen={!selectedOption} onClose={onClose} title="Redeem Tokens">
+        <div className="bg-yellow-500/20 border border-yellow-500/30 rounded-2xl p-6 mb-6 text-center">
+          <p className="text-sm text-yellow-200 mb-1">Your Balance</p>
+          <div className="flex items-center justify-center gap-2">
+            <Coins className="w-8 h-8 text-yellow-400" />
+            <span className="text-4xl font-bold text-white">{loading ? "..." : tokens}</span>
+          </div>
+        </div>
 
-        <h2 className="text-2xl font-bold text-yellow-400 mb-4 text-center">
-          Redeem Tokens
-        </h2>
-
-        {loading ? (
-          <p className="text-gray-400 text-center">Loading...</p>
-        ) : (
-          <p className="text-gray-200 mb-6 text-center">
-            You currently have{" "}
-            <span className="text-yellow-300 font-extrabold">{tokens}</span>{" "}
-            tokens.
-          </p>
-        )}
-
-        {/* Redeem Options */}
-        <div className="grid grid-cols-2 gap-4">
-          {redeemOptions.map((option, idx) => (
-            <div
-              key={idx}
-              className="bg-gray-800 rounded-xl p-4 flex flex-col items-center shadow hover:scale-105 transition cursor-pointer"
-            >
-              <p className="text-yellow-300 font-bold">{option.tokens} tokens</p>
-              <p className="text-green-400">₹{option.amount}</p>
+        <div className="grid grid-cols-1 gap-3">
+          {redeemOptions.map((option, idx) => {
+            const canAfford = tokens >= option.tokens
+            return (
               <button
-                disabled={tokens < option.tokens}
+                key={idx}
+                disabled={!canAfford}
                 onClick={() => setSelectedOption(option)}
-                className={`mt-3 px-3 py-1 rounded text-sm font-medium transition ${
-                  tokens >= option.tokens
-                    ? "bg-yellow-500 hover:bg-yellow-600 text-black"
-                    : "bg-gray-600 text-gray-300 cursor-not-allowed"
+                className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
+                  canAfford 
+                    ? "bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20" 
+                    : "bg-white/5 border-white/5 opacity-50 cursor-not-allowed"
                 }`}
               >
-                Redeem
+                <div className="flex flex-col items-start">
+                  <span className="font-bold text-lg text-white">₹{option.amount}</span>
+                  <span className="text-xs text-white/50">{option.tokens} Tokens</span>
+                </div>
+                <div className={`p-2 rounded-full ${canAfford ? "bg-green-500 text-white" : "bg-white/10 text-white/30"}`}>
+                  <ArrowRight className="w-4 h-4" />
+                </div>
               </button>
-            </div>
-          ))}
+            )
+          })}
         </div>
-      </div>
+      </ModalWrapper>
 
-      {/* Withdrawal Modal */}
       {selectedOption && (
         <WithdrawalModal
           option={selectedOption}
           onClose={() => setSelectedOption(null)}
-          refreshTokens={refreshTokens}
+          refreshTokens={fetchTokens}
         />
       )}
-    </div>
+    </>
   )
 }

@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { supabase } from "../lib/supabaseClient"
-import { X } from "lucide-react"
+import ModalWrapper from "./ModalWrapper"
+import { Send, CheckCircle, AlertCircle } from "lucide-react"
 
 export default function WithdrawalModal({ option, onClose, refreshTokens }) {
   const [upi, setUpi] = useState("")
@@ -19,104 +19,85 @@ export default function WithdrawalModal({ option, onClose, refreshTokens }) {
     setMessage(null)
 
     try {
-      // Get logged-in user
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error("User not logged in")
-
-      // Deduct tokens in DB
-      const { error: deductError } = await supabase.rpc("deduct_tokens", {
-        user_id: user.id,
-        tokens_to_deduct: option.tokens,
+      const res = await fetch("/api/wallet/withdraw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tokens: option.tokens,
+          amount: option.amount,
+          upi: upi,
+        }),
       })
-      if (deductError) throw deductError
 
-      // Prepare withdrawal details
-      const withdrawalDetails = {
-        user: user.email || user.id,
-        tokens: option.tokens,
-        amount: option.amount,
-        upi: upi,
-        time: new Date().toLocaleString(),
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || "Withdrawal failed")
       }
 
-      // Insert log into DB
-      const { error: logError } = await supabase.from("withdrawal_logs").insert([
-        {
-          user_id: user.id,
-          tokens: withdrawalDetails.tokens,
-          amount: withdrawalDetails.amount,
-          upi: withdrawalDetails.upi,
-          time: new Date().toISOString(),
-          message: `User ${withdrawalDetails.user} requested withdrawal of ${withdrawalDetails.tokens} tokens for ₹${withdrawalDetails.amount}`
-        },
-      ])
-      if (logError) console.error("DB Log Insert Error:", logError)
-
-      // Open WhatsApp link directly
-      const phone = "919947862056" // include country code
-      const messageText = `
-Withdrawal Request:
-User: ${withdrawalDetails.user}
-Tokens: ${withdrawalDetails.tokens}
-Amount: ₹${withdrawalDetails.amount}
-UPI: ${withdrawalDetails.upi}
-Time: ${withdrawalDetails.time}
-      `
-      const url = `https://wa.me/${phone}?text=${encodeURIComponent(messageText)}`
+      // Open WhatsApp (Optional, kept from previous logic)
+      const messageText = `Withdrawal Request: Tokens: ${option.tokens}, Amount: ₹${option.amount}, UPI: ${upi}`
+      const url = `https://wa.me/919947862056?text=${encodeURIComponent(messageText)}`
       window.open(url, "_blank")
 
-      setMessage("WhatsApp opened ✅ Please send the message")
+      setMessage("Withdrawal successful! WhatsApp opened.")
       refreshTokens()
-      setTimeout(onClose, 1500)
+      setTimeout(onClose, 2000)
     } catch (err) {
-      console.error("Withdrawal Error:", JSON.stringify(err) || err)
-      setMessage("Error processing withdrawal ❌")
+      console.error("Withdrawal Error:", err)
+      setMessage(err.message || "Error processing withdrawal.")
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-      <div className="bg-gray-900 rounded-2xl p-6 w-[400px] shadow-xl border border-white/10 relative">
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 text-gray-400 hover:text-white transition"
-        >
-          <X size={20} />
-        </button>
-
-        <h2 className="text-xl font-bold text-yellow-400 mb-4 text-center">
-          Withdraw ₹{option.amount}
-        </h2>
-        <p className="text-gray-300 text-center mb-4">
-          Cost: <span className="text-yellow-300 font-bold">{option.tokens}</span> tokens
+    <ModalWrapper isOpen={true} onClose={onClose} title={`Withdraw ₹${option.amount}`}>
+      <div className="text-center mb-6">
+        <p className="text-white/70">
+          Cost: <span className="text-yellow-400 font-bold text-lg">{option.tokens}</span> tokens
         </p>
+      </div>
 
-        <input
-          type="text"
-          placeholder="Enter your UPI ID"
-          value={upi}
-          onChange={(e) => setUpi(e.target.value)}
-          className="w-full px-4 py-2 rounded bg-gray-800 text-white border border-gray-700 focus:outline-none focus:ring-2 focus:ring-yellow-400 mb-4"
-        />
+      <div className="space-y-4">
+        <div>
+          <label className="text-xs font-bold text-white/60 uppercase tracking-wider ml-1">UPI ID</label>
+          <input
+            type="text"
+            placeholder="example@upi"
+            value={upi}
+            onChange={(e) => setUpi(e.target.value)}
+            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition mt-1"
+          />
+        </div>
 
         <button
           onClick={handleWithdraw}
           disabled={loading || !upi}
-          className={`w-full py-2 rounded font-medium transition ${
+          className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold transition-all ${
             loading || !upi
-              ? "bg-gray-600 text-gray-300 cursor-not-allowed"
-              : "bg-yellow-500 hover:bg-yellow-600 text-black"
+              ? "bg-white/10 text-white/30 cursor-not-allowed"
+              : "bg-green-500 hover:bg-green-600 text-white shadow-lg hover:shadow-green-500/20"
           }`}
         >
-          {loading ? "Processing..." : "Confirm Withdrawal"}
+          {loading ? (
+            "Processing..."
+          ) : (
+            <>
+              Confirm Withdrawal <Send className="w-4 h-4" />
+            </>
+          )}
         </button>
 
-        {message && <p className="mt-3 text-center text-sm text-gray-200">{message}</p>}
+        {message && (
+          <div className={`flex items-center justify-center gap-2 text-sm p-3 rounded-xl ${
+            message.includes("Error") ? "bg-red-500/20 text-red-200" : "bg-green-500/20 text-green-200"
+          }`}>
+            {message.includes("Error") ? <AlertCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
+            {message}
+          </div>
+        )}
       </div>
-    </div>
+    </ModalWrapper>
   )
 }

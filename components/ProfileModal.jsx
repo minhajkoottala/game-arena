@@ -1,158 +1,141 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { supabase } from "../lib/supabaseClient"
 import { toast } from "react-hot-toast"
+import ModalWrapper from "./ModalWrapper"
+import { User, LogOut, Trash2 } from "lucide-react"
+import { useRouter } from "next/navigation"
 
 export default function ProfileModal({ onClose }) {
   const [user, setUser] = useState(null)
   const [username, setUsername] = useState("")
   const [studyingIn, setStudyingIn] = useState("")
   const [avatarUrl, setAvatarUrl] = useState("")
+  const [loading, setLoading] = useState(false)
+  const router = useRouter()
 
   useEffect(() => {
-    const getUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (session?.user) {
-        setUser(session.user)
-        // Fetch profile info from "profiles" table if exists
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", session.user.id)
-          .single()
-        if (data) {
-          setUsername(data.username || "")
-          setStudyingIn(data.studying_in || "")
-          setAvatarUrl(data.avatar_url || "")
+    const fetchUser = async () => {
+      try {
+        const res = await fetch("/api/auth/me")
+        if (res.ok) {
+          const data = await res.json()
+          setUser(data.user)
+          setUsername(data.user.username || "")
+          setStudyingIn(data.user.studyingIn || "")
+          setAvatarUrl(data.user.avatarUrl || "")
         }
+      } catch (error) {
+        console.error("Failed to fetch user", error)
       }
     }
-    getUser()
+    fetchUser()
   }, [])
 
-  const handleAvatarUpload = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    if (file.size > 2 * 1024 * 1024) { // 2MB limit
-      toast.error("File size should be less than 2MB")
-      return
-    }
-
-    const fileExt = file.name.split(".").pop()
-    const fileName = `${user.id}.${fileExt}`
-    const filePath = `${fileName}`
-
-    const { error: uploadError } = await supabase.storage
-      .from("avatars")
-      .upload(filePath, file, { upsert: true })
-
-    if (uploadError) {
-      toast.error(uploadError.message)
-    } else {
-      const { data } = supabase.storage.from("avatars").getPublicUrl(filePath)
-      setAvatarUrl(data.publicUrl)
-      // Update user profile table
-      await supabase.from("profiles").upsert({
-        id: user.id,
-        avatar_url: data.publicUrl,
-        username,
-        studying_in: studyingIn,
-      })
-      toast.success("Profile photo updated!")
-    }
-  }
-
   const handleSaveProfile = async () => {
-    await supabase.from("profiles").upsert({
-      id: user.id,
-      username,
-      studying_in: studyingIn,
-      avatar_url: avatarUrl,
-    })
-    toast.success("Profile updated!")
+    setLoading(true)
+    try {
+      const res = await fetch("/api/user/update", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, studyingIn, avatarUrl }),
+      })
+
+      if (res.ok) {
+        toast.success("Profile updated!")
+        router.refresh()
+      } else {
+        throw new Error("Update failed")
+      }
+    } catch (error) {
+      toast.error("Failed to update profile")
+    } finally {
+      setLoading(false)
+    }
   }
 
   const handleLogout = async () => {
-    await supabase.auth.signOut()
+    await fetch("/api/auth/logout", { method: "POST" })
     toast.success("Logged out!")
     onClose()
+    router.push("/")
+    router.refresh()
   }
 
   const handleDeleteAccount = async () => {
-    const confirm = window.confirm("Are you sure you want to delete your account? This cannot be undone.")
-    if (!confirm) return
-
-    // Delete profile info
-    await supabase.from("profiles").delete().eq("id", user.id)
-    // Delete Supabase auth user
-    await supabase.auth.admin.deleteUser(user.id) // Note: requires service role key if using admin API
-    toast.success("Account deleted!")
-    onClose()
+    if (window.confirm("Are you sure? This cannot be undone.")) {
+      // Implement delete API if needed
+      toast.error("Account deletion not implemented yet.")
+    }
   }
 
   if (!user) return null
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
-      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl p-6 w-96 text-white">
-        <h2 className="text-2xl font-bold mb-4">Profile</h2>
-
-        {/* Avatar */}
-        <div className="flex flex-col items-center mb-4">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="avatar" className="w-24 h-24 rounded-full mb-2 object-cover" />
-          ) : (
-            <div className="w-24 h-24 rounded-full bg-gray-600 mb-2 flex items-center justify-center text-xl">👤</div>
-          )}
-          <input type="file" accept="image/*" onChange={handleAvatarUpload} className="text-sm text-gray-300" />
+    <ModalWrapper isOpen={true} onClose={onClose} title="Edit Profile">
+      <div className="flex flex-col items-center mb-6">
+        <div className="relative group cursor-pointer">
+          <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white/20 shadow-lg">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="avatar" className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full bg-white/10 flex items-center justify-center">
+                <User className="w-10 h-10 text-white/50" />
+              </div>
+            )}
+          </div>
+          {/* Avatar upload disabled for now */}
         </div>
+        <p className="text-sm text-white/50 mt-2">@{user.username}</p>
+      </div>
 
-        {/* Username */}
-        <input
-          type="text"
-          placeholder="Username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          className="w-full mb-3 p-2 rounded bg-gray-700 text-white placeholder-gray-400"
-        />
+      <div className="space-y-4">
+        <div>
+          <label className="text-xs font-bold text-white/60 uppercase tracking-wider ml-1">Username</label>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition mt-1"
+            placeholder="Enter username"
+          />
+        </div>
+        <div>
+          <label className="text-xs font-bold text-white/60 uppercase tracking-wider ml-1">Studying In</label>
+          <input
+            type="text"
+            value={studyingIn}
+            onChange={(e) => setStudyingIn(e.target.value)}
+            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition mt-1"
+            placeholder="School / College"
+          />
+        </div>
+      </div>
 
-        {/* Studying In */}
-        <input
-          type="text"
-          placeholder="Studying In"
-          value={studyingIn}
-          onChange={(e) => setStudyingIn(e.target.value)}
-          className="w-full mb-3 p-2 rounded bg-gray-700 text-white placeholder-gray-400"
-        />
-
-        <div className="flex flex-col gap-3 mt-4">
-          <button
-            onClick={handleSaveProfile}
-            className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold transition"
-          >
-            Save Profile
-          </button>
+      <div className="mt-8 space-y-3">
+        <button
+          onClick={handleSaveProfile}
+          disabled={loading}
+          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all"
+        >
+          {loading ? "Saving..." : "Save Changes"}
+        </button>
+        
+        <div className="grid grid-cols-2 gap-3">
           <button
             onClick={handleLogout}
-            className="w-full px-4 py-2 bg-yellow-600 hover:bg-yellow-700 rounded font-semibold transition"
+            className="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white font-semibold py-3 rounded-xl transition-all"
           >
-            Logout
+            <LogOut className="w-4 h-4" /> Logout
           </button>
           <button
             onClick={handleDeleteAccount}
-            className="w-full px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold transition"
+            className="flex items-center justify-center gap-2 bg-red-500/20 hover:bg-red-500/30 text-red-200 font-semibold py-3 rounded-xl transition-all"
           >
-            Delete Account
-          </button>
-          <button
-            onClick={onClose}
-            className="w-full px-4 py-2 bg-gray-700 hover:bg-gray-800 rounded font-semibold transition"
-          >
-            Close
+            <Trash2 className="w-4 h-4" /> Delete
           </button>
         </div>
       </div>
-    </div>
+    </ModalWrapper>
   )
 }

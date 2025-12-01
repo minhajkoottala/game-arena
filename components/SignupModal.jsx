@@ -1,57 +1,91 @@
 "use client"
 
 import { useState } from "react"
-import { supabase } from "../lib/supabaseClient"
+import { toast } from "react-hot-toast"
+import ModalWrapper from "./ModalWrapper"
+import { useRouter } from "next/navigation"
 
 export default function SignupModal({ onClose }) {
-  const [email, setEmail] = useState("")
+  const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
+  const router = useRouter()
 
-  const handleSignup = async () => {
+  const handleSignup = async (e) => {
+    e.preventDefault()
     setLoading(true)
-    const { error } = await supabase.auth.signUp({ email, password })
-    setLoading(false)
-    if (error) {
-      alert(error.message)
-    } else {
-      alert("Signup successful! Please check your email to confirm.")
-      onClose()
+
+    try {
+      // 1. Signup
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || "Signup failed")
+      }
+
+      // 2. Auto-login after signup
+      const loginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      })
+
+      if (loginRes.ok) {
+        toast.success("Account created! Welcome.")
+        onClose()
+        router.push("/dashboard")
+        router.refresh()
+      } else {
+        toast.success("Account created! Please login.")
+        onClose()
+      }
+
+    } catch (error) {
+      toast.error(error.message)
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
-      <div className="bg-gradient-to-br from-indigo-700 via-purple-600 to-pink-500 rounded-2xl p-6 w-80 shadow-2xl text-white flex flex-col gap-4">
-        <h2 className="text-2xl font-bold text-center">Sign Up</h2>
-        <input
-          type="email"
-          placeholder="Email"
-          className="p-2 rounded bg-black/50 text-white"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          className="p-2 rounded bg-black/50 text-white"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+    <ModalWrapper isOpen={true} onClose={onClose} title="Create Account">
+      <form onSubmit={handleSignup} className="flex flex-col gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-300 mb-1">Username</label>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition"
+            placeholder="Choose a username"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-300 mb-1">Password</label>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition"
+            placeholder="Create a password"
+            required
+          />
+        </div>
         <button
-          onClick={handleSignup}
+          type="submit"
           disabled={loading}
-          className="bg-indigo-500 rounded-xl py-2 font-bold hover:bg-indigo-600 transition"
+          className="mt-4 w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {loading ? "Signing up..." : "Sign Up"}
+          {loading ? "Creating Account..." : "Sign Up"}
         </button>
-        <button
-          onClick={onClose}
-          className="mt-2 py-2 rounded-xl bg-red-600 hover:bg-red-700 transition font-semibold"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
+      </form>
+    </ModalWrapper>
   )
 }

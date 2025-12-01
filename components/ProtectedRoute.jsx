@@ -2,38 +2,41 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { supabase } from "../lib/supabaseClient"
 
 export default function ProtectedRoute({ children }) {
   const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState(null)
+  const [authenticated, setAuthenticated] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.user) {
-        router.push("/") // Redirect to homepage if not logged in
-      } else {
-        setUser(session.user)
-      }
-      setLoading(false)
-    }
-
-    checkUser()
-
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) {
+    const checkAuth = async () => {
+      try {
+        const res = await fetch("/api/auth/me")
+        if (res.ok) {
+          setAuthenticated(true)
+        } else {
+          router.push("/")
+        }
+      } catch (error) {
         router.push("/")
-      } else {
-        setUser(session.user)
+      } finally {
+        setLoading(false)
       }
-    })
-
-    return () => subscription.subscription.unsubscribe()
+    }
+    checkAuth()
   }, [router])
 
-  if (loading) return <p className="text-center mt-20 text-white">Loading...</p>
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-black text-white">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div>
+      </div>
+    )
+  }
 
-  return <>{user && children}</>
+  if (!authenticated) {
+    return null
+  }
+
+  return <>{children}</>
 }
