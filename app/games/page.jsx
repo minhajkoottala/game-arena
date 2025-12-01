@@ -131,7 +131,7 @@ const [tokens, setTokens] = useState(null)
             <GameCard
               title="Dino Run"
               description="Jump over obstacles and survive!"
-              href="/games/dino-run"
+              href="/games/dinorun"
               Icon={Rocket} // Lucide icon instead of image
             />
           </div>
